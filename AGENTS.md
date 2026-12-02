@@ -190,6 +190,21 @@ $PY -m pytest tests/ -q              # 测试
   **质检全过后自动发布 B 站**(2026-09-25 用户定,不再人工门禁):`src/publish_ai_news.py`
   投稿(tid 95,标题「AI快讯·M月D日:主打一,主打二」);归档 NAS
   `临时-试听/AI快讯/`;质检任一项不过则只归档不发布,报告说明原因
+- **AIHOT 候选池与正文预抓**(2026-12 方案 A 阶段 2,替代大模型多轮联网翻网页):
+  `src/fetch_aihot_candidates.py`(纯 Python 3 标准库,零第三方依赖)对接上游
+  `weekly-report` 自建 AIHOT 只读接口——通过环境变量 `AIHOT_API_BASE` 配置(默认
+  `http://118.31.125.166:3000`,匿名只读,不存密钥),带 `Accept-Encoding: gzip` 与
+  `User-Agent: bilibiliVideoToZH/1.0` 自动 cursor 翻页拉取 `/api/v1/items?mode=all&window=24h&by=timeline&limit=100`
+  及 `/api/v1/hot-topics`,按 `id` 与归一化 `links.original` 去重;按 `source.name` 归入
+  `sota_changelog`(`SOTA 更新 · ` 前缀)/`github_hot`(`GitHub AI 爆款 · ` 前缀)/
+  `video_social`(B站/抖音热榜)/`ai_media`(其余),按「SOTA 优先」保障配额筛出默认 25 条候选,
+  并发预抓原文前 ~2000 字及页面发布日期(`JSON-LD` > `meta` > 文首 `<time>` > SSR 嵌入 JSON > URL 路径),
+  遇反爬/超时/非 HTML 单条隔离降级保留 AIHOT `summary`/`reason`。
+  默认输出到 gitignored 的 `work/ai-news-candidates/candidates-MMDD.json` 与配套 `.md` 简报:
+  **标准链路** = `python3 src/fetch_aihot_candidates.py --date MMDD --limit 25` → 大模型单次审校
+  `candidates-MMDD.md`(结合 `date_check` 严守 T-1 日期红线)产出 `raw-topics-MMDD.json`(衔接生产机
+  `work/kit_daily_chain.py`)或直接产出 `kinetic_demo/content/ai-news-MMDD.json`(衔接
+  `kinetic_demo/make_model_video.py` + `src/publish_ai_news.py`)
 - **封面杂志版·安全区**(2026-10-09 用户定,替代 inpaint 复用版):用
   `kinetic_demo/make_cover_magazine.py` 生成——深蓝星空底+左侧大标题+右侧最多 3 张
   当日真实素材缩略卡;**关键内容全部压进中央安全区 x∈[260,1660]**,因为 B 站手机端
