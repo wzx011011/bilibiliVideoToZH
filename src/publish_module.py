@@ -406,7 +406,18 @@ def _bili_upos_upload(s: requests.Session, pre: dict, sessdata: str,
 
 
 def bilibili_publish(video: Path, cover: Path | None, title: str, desc: str,
-                     tid: int, tags: str, log) -> dict:
+                     tid: int, tags: str, log,
+                     check_timestamps: bool = True) -> dict:
+    if check_timestamps:
+        try:
+            from video_timestamp_check import check_video_timestamps
+        except ImportError:  # pragma: no cover - 支持 src.publish_module 包导入
+            from src.video_timestamp_check import check_video_timestamps
+        ts_res = check_video_timestamps(video)
+        if not ts_res["ok"]:
+            raise RuntimeError(
+                "视频时间戳校验未通过，阻断 B 站上传: " + "; ".join(ts_res["errors"][:5])
+            )
     s = bili_session()
     ok, uname = bili_logged_in(s)
     if not ok:

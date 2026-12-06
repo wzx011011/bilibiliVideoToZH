@@ -16,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import publish_module as pm  # noqa: E402
+from video_timestamp_check import check_video_timestamps  # noqa: E402
 
 
 def log(message: str) -> None:
@@ -30,12 +31,28 @@ def main() -> int:
     ap.add_argument("--tags", required=True)
     ap.add_argument("--desc-file", required=True)
     ap.add_argument("--tid", type=int, default=95)  # 科技区-手机平板(苹果速览同款)
+    ap.add_argument("--skip-ts-check", action="store_true", help="跳过上传前 ffprobe 时间戳连续性校验（仅调试用）")
     args = ap.parse_args()
 
     video = Path(args.video)
     cover = Path(args.cover)
     desc = Path(args.desc_file).read_text(encoding="utf-8").strip()
     assert video.exists() and cover.exists(), "视频或封面不存在"
+
+    if not args.skip_ts_check:
+        ts_res = check_video_timestamps(video)
+        if not ts_res["ok"]:
+            for err in ts_res["errors"]:
+                log(f"[时间戳校验 ERROR] {err}")
+            log("[时间戳校验 FAIL] 检测到时间戳异常，已阻断 B 站上传，请重新压制后再试")
+            return 1
+        vs = ts_res["streams"].get("video") or {}
+        aus = ts_res["streams"].get("audio") or {}
+        log(
+            f"[时间戳校验 PASS] v={vs.get('duration', 0):.3f}s/{vs.get('packets', 0)}pkts(tb={vs.get('time_base')}) "
+            f"a={aus.get('duration', 0):.3f}s/{aus.get('packets', 0)}pkts({aus.get('sample_rate')}Hz) "
+            f"faststart={'OK' if ts_res['faststart'] else 'NO'}"
+        )
 
     s = pm.bili_session()
     ok, uname = pm.bili_logged_in(s)
