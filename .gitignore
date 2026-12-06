@@ -83,6 +83,7 @@ work/*
 !work/scan_srt_coverage.py
 !work/watch_*.py
 !work/probe-qwen-image/
+!work/kit_daily_chain.py
 
 # 历史成品归档(大媒体,成品以 NAS 为准)
 episodes/
